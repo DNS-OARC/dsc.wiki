@@ -1,5 +1,3 @@
-Running dsc-datatool in CentOS8
-
 I have build dsc-datatool in CentOS8 using the following instructions, and gave me a positive result in using dsc-datatool:
 
 `sudo dnf install perl-XML-Simple \`  
