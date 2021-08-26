@@ -1,0 +1,166 @@
+# install dsc
+```
+wget -O - https://pkg.dns-oarc.net/dns-oarc.distribution.key.gpg | sudo apt-key add -
+echo "deb http://pkg.dns-oarc.net/debian buster main" | sudo tee /etc/apt/sources.list.d/dns-oarc.list
+sudo apt-get update
+sudo apt-get install -y dsc
+```
+
+# setup dsc
+```
+cat - | sudo tee /etc/dsc/dsc.conf <<EOF
+local_address 127.0.0.1;
+local_address ::1;
+run_dir "/var/lib/dsc";
+pid_file "/run/dsc.pid";
+interface <<YOUR_INTERFACE_HERE>>;
+
+dataset qtype dns All:null Qtype:qtype queries-only;
+dataset rcode dns All:null Rcode:rcode replies-only;
+EOF
+```
+
+```
+sudo mkdir /var/lib/dsc
+sudo chgrp `id -un` /var/lib/dsc
+sudo chmod g+rws /var/lib/dsc
+```
+
+# run dsc
+```
+sudo dsc /etc/dsc/dsc.conf
+```
+# do something that generates DNS traffic, look at dsc output
+```
+watch ls -l /var/lib/dsc
+```
+
+# install influxdb, grafana, dsc-datatool
+```
+sudo apt-get install -y apt-transport-https
+wget -O - https://repos.influxdata.com/influxdb.key | sudo apt-key add -
+echo "deb https://repos.influxdata.com/debian buster stable" | sudo tee /etc/apt/sources.list.d/influxdb.list
+wget -q -O - https://packages.grafana.com/gpg.key | sudo apt-key add -
+echo "deb https://packages.grafana.com/oss/deb stable main" | sudo tee /etc/apt/sources.list.d/grafana.list
+sudo apt-get update
+sudo apt-get install -y influxdb grafana dsc-datatool
+```
+
+# setup influxdb
+```
+sudo systemctl daemon-reload
+sudo systemctl start influxdb
+influx -execute "create database dsc"
+```
+
+# setup grafana
+```
+sudo systemctl enable grafana-server
+sudo systemctl start grafana-server
+sudo ufw allow from any to any port 3000
+```
+
+# open browser to http://<<YOUR_IP_HERE>>:3000/
+```
+sudo grafana-cli admin reset-admin-password <<YOUR_GRAFANA_ADMIN_PASSWORD_HERE>>
+```
+# log in
+
+# add datasource
+# - influxdb
+#   URL: http://localhost:8086
+#   Database: dsc
+#   Min time interval: >60s
+# save&test
+
+# time for dsc-datatool
+# YAML for labler
+```
+wget https://github.com/DNS-OARC/dsc-datatool/raw/develop/contrib/iana-dns-params-toyaml.py
+python3 iana-dns-params-toyaml.py > $HOME/labler.yaml
+```
+
+# move XMLs to processing area
+```
+mkdir $HOME/xmls
+find /var/lib/dsc -type f -mmin +2 | xargs -r mv -t $HOME/xmls/
+```
+# crontab it
+```
+* * * * * find /var/lib/dsc -type f -mmin +2 | xargs -r mv -t $HOME/xmls/
+```
+
+# setup dsc-datatool
+```
+cat - | tee $HOME/run-dsc-datatool.sh <<EOF
+#!/bin/sh -xe
+find \$HOME/xmls -type f | while read file; do
+  dsc-datatool \\
+    --server "<<YOUR_SERVER_HERE>>" \\
+    --node "<<YOUR_NODE_HERE>>" \\
+    --output ";InfluxDB;file=\$HOME/influx.txt;dml=1;database=dsc" \\
+    --transform ";Labler;*;yaml=\$HOME/labler.yaml" \\
+    --xml "\$file"
+  influx -import -path=\$HOME/influx.txt
+  rm "\$file"
+  break
+done
+EOF
+chmod +x run-dsc-datatool.sh
+```
+
+# run dsc-datatool
+```
+./run-dsc-datatool.sh
+```
+
+# edit out break and -x
+```
+./run-dsc-datatool.sh
+```
+
+# cron it
+```
+* * * * * $HOME/run-dsc-datatool.sh >$HOME/run-dsc-datatool.log 2>&1
+```
+# wait for log, cat log
+
+# create dashboard
+# add empty panel
+# change title: QTYPE
+# change from to "default qtype"
+# group by: add "tag(qtype)", change to "fill(0)"
+# set alias: $tag_qtype
+# change time scope
+# refresh data to show it's continuously loading
+# change unit (type) packets/sec
+# but it's not /sec, so lets use ops/min
+# save
+
+# next response time dataset + graph
+```
+echo "dataset response_time dns All:null ResponseTime:response_time;" | sudo tee -a /etc/dsc/dsc.conf
+sudo pkill dsc
+sudo dsc /etc/dsc/dsc.conf
+```
+# wait 3-4 mins until populated in db; cat influx.txt
+```
+watch grep -R response_time /var/lib/dsc/
+watch cat influx.txt
+```
+
+```
+$ influx
+> use dsc
+> show measurements
+> select * from response_time
+^D
+```
+
+# add new panel
+# change title: Response Time Buckets
+# from response_time
+# group by: add tag responsetime, change fill to 0
+# change alias: $tag_responsetime
+# tooltip mode = all
+# line interpolation = smooth
