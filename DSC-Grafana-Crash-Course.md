@@ -145,14 +145,11 @@ Optional, wait a verify that it runs correctly by cat'ing the log file.
 
 - create dashboard
 - add empty panel
-- change title: QTYPE
-- change from to "default qtype"
-- group by: add "tag(qtype)", change to "fill(0)"
-- set alias: $tag_qtype
-- change time scope
-- refresh data to show it's continuously loading
-- change unit (type) packets/sec
-  but it's not /sec, so lets use ops/min
+- change title: `QTYPE`
+- change from to `default qtype`
+- group by: add `tag(qtype)`, change to `fill(0)`
+- set alias: `$tag_qtype`
+- change unit (type): `ops/min`
 - save
 
 # Setup response time dataset and create a graph for it
@@ -180,10 +177,10 @@ $ influx
 ```
 
 - add new panel
-- change title: Response Time Buckets
-- from response_time
-- group by: add tag responsetime, change fill to 0
-- change alias: $tag_responsetime
-- tooltip mode = all
-- line interpolation = smooth
+- change title: `Response Time Buckets`
+- change from  to: `response_time`
+- group by: add `tag(responsetime)`, change to `fill(0)`
+- change alias: `$tag_responsetime`
+- tooltip mode = `all`
+- line interpolation = `smooth`
 - save
