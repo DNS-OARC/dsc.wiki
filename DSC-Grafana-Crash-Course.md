@@ -55,7 +55,7 @@ sudo apt-get update
 sudo apt-get install -y influxdb grafana dsc-datatool curl
 ```
 
-NOTE: curl is needed for InfluxDB's internal start up check, which it apparently does not depend on :/
+NOTE: curl is needed for InfluxDB's internal start up check, which it apparently [does not depend on yet](https://github.com/influxdata/influxdb/issues/22225) :/
 
 # Setup influxdb
 ```
