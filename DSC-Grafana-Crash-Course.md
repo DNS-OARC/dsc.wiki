@@ -1,4 +1,6 @@
-# install dsc
+These instructions are for Debian 11.
+
+# Install dsc
 ```
 wget -O - https://pkg.dns-oarc.net/dns-oarc.distribution.key.gpg | sudo apt-key add -
 echo "deb http://pkg.dns-oarc.net/debian buster main" | sudo tee /etc/apt/sources.list.d/dns-oarc.list
@@ -6,7 +8,10 @@ sudo apt-get update
 sudo apt-get install -y dsc
 ```
 
-# setup dsc
+# Setup dsc
+
+**NOTE:** Change `<<YOUR_INTERFACE_HERE>>` to the interface to capture DNS on.
+
 ```
 cat - | sudo tee /etc/dsc/dsc.conf <<EOF
 local_address 127.0.0.1;
@@ -20,22 +25,26 @@ dataset rcode dns All:null Rcode:rcode replies-only;
 EOF
 ```
 
+Create directory for XML files and change group to the current user for easy access.
 ```
 sudo mkdir /var/lib/dsc
 sudo chgrp `id -un` /var/lib/dsc
 sudo chmod g+rws /var/lib/dsc
 ```
 
-# run dsc
+# Run dsc
+
 ```
 sudo dsc /etc/dsc/dsc.conf
 ```
-# do something that generates DNS traffic, look at dsc output
+
+Optional: You can now do something that generates DNS traffic, note that dsc won't start collecting until the start of the next minute.
+
 ```
 watch ls -l /var/lib/dsc
 ```
 
-# install influxdb, grafana, dsc-datatool
+# Install influxdb, grafana and dsc-datatool
 ```
 sudo apt-get install -y apt-transport-https
 wget -O - https://repos.influxdata.com/influxdb.key | sudo apt-key add -
@@ -46,27 +55,31 @@ sudo apt-get update
 sudo apt-get install -y influxdb grafana dsc-datatool
 ```
 
-# setup influxdb
+# Setup influxdb
 ```
 sudo systemctl daemon-reload
 sudo systemctl start influxdb
 influx -execute "create database dsc"
 ```
 
-# setup grafana
+# Setup grafana
 ```
 sudo systemctl enable grafana-server
 sudo systemctl start grafana-server
 sudo ufw allow from any to any port 3000
 ```
 
-# open browser to http://<<YOUR_IP_HERE>>:3000/
+Before settings the admin password you need to wait a while for Grafana to start, otherwise the command will fail.
+
+**NOTE:** Change `<<YOUR_GRAFANA_ADMIN_PASSWORD_HERE>>`.
+
 ```
 sudo grafana-cli admin reset-admin-password <<YOUR_GRAFANA_ADMIN_PASSWORD_HERE>>
 ```
-# log in
 
-# add datasource
+You can now open a browser to `http://<<YOUR_IP_HERE>>:3000/` (change `<<YOUR_IP_HERE>>`) and log in.
+
+# Add datasource
 # - influxdb
 #   URL: http://localhost:8086
 #   Database: dsc
