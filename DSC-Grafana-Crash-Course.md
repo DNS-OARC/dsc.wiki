@@ -79,17 +79,15 @@ Before settings the admin password you need to wait a while for Grafana to start
 sudo grafana-cli admin reset-admin-password <<YOUR_GRAFANA_ADMIN_PASSWORD_HERE>>
 ```
 
-You can now open a browser to `http://<<YOUR_IP_HERE>>:3000/` (change `<<YOUR_IP_HERE>>`) and log in.
+You can now open a browser to `http://<<YOUR_IP_HERE>>:3000/` (change `<<YOUR_IP_HERE>>`) and log into Grafana.
 
 # Add datasource
 
-```
-- influxdb
-  URL: http://localhost:8086
-  Database: dsc
-  Min time interval: >60s
-save&test
-```
+- In Grafana, go to Configuration -> Data sources and Add data source
+- Select InfluxDB
+- In HTTP, for URL use: `http://localhost:8086`
+- In InfluxDB Details, for Database use: `dsc` and for Min time interval use: `>60s`
+- Press Save & test
 
 # Prepare for dsc-datatool
 
@@ -188,3 +186,4 @@ $ influx
 - change alias: $tag_responsetime
 - tooltip mode = all
 - line interpolation = smooth
+- save
