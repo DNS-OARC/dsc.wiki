@@ -52,8 +52,10 @@ echo "deb https://repos.influxdata.com/debian buster stable" | sudo tee /etc/apt
 wget -q -O - https://packages.grafana.com/gpg.key | sudo apt-key add -
 echo "deb https://packages.grafana.com/oss/deb stable main" | sudo tee /etc/apt/sources.list.d/grafana.list
 sudo apt-get update
-sudo apt-get install -y influxdb grafana dsc-datatool
+sudo apt-get install -y influxdb grafana dsc-datatool curl
 ```
+
+NOTE: curl is needed for InfluxDB's internal start up check, which it apparently does not depend on :/
 
 # Setup influxdb
 ```
