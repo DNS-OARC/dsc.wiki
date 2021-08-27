@@ -100,12 +100,12 @@ python3 iana-dns-params-toyaml.py > $HOME/labler.yaml
 Then we start moving XML files to a process area.
 ```
 mkdir $HOME/xmls
-find /var/lib/dsc -type f -mmin +2 | xargs -r mv -t $HOME/xmls/
+find /var/lib/dsc -type f -name '*.xml' | xargs -r mv -t $HOME/xmls/
 ```
 
 Once you verify it's working you can cron it.
 ```
-* * * * * find /var/lib/dsc -type f -mmin +2 | xargs -r mv -t $HOME/xmls/
+* * * * * find /var/lib/dsc -type f -name '*.xml' | xargs -r mv -t $HOME/xmls/
 ```
 
 # Setup dsc-datatool
