@@ -80,33 +80,40 @@ sudo grafana-cli admin reset-admin-password <<YOUR_GRAFANA_ADMIN_PASSWORD_HERE>>
 You can now open a browser to `http://<<YOUR_IP_HERE>>:3000/` (change `<<YOUR_IP_HERE>>`) and log in.
 
 # Add datasource
-# - influxdb
-#   URL: http://localhost:8086
-#   Database: dsc
-#   Min time interval: >60s
-# save&test
 
-# time for dsc-datatool
-# YAML for labler
+```
+- influxdb
+  URL: http://localhost:8086
+  Database: dsc
+  Min time interval: >60s
+save&test
+```
+
+# Prepare for dsc-datatool
+
+First create a YAML file with DNS parameter labels.
 ```
 wget https://github.com/DNS-OARC/dsc-datatool/raw/develop/contrib/iana-dns-params-toyaml.py
 python3 iana-dns-params-toyaml.py > $HOME/labler.yaml
 ```
 
-# move XMLs to processing area
+Then we start moving XML files to a process area.
 ```
 mkdir $HOME/xmls
 find /var/lib/dsc -type f -mmin +2 | xargs -r mv -t $HOME/xmls/
 ```
-# crontab it
+
+Once you verify it's working you can cron it.
 ```
 * * * * * find /var/lib/dsc -type f -mmin +2 | xargs -r mv -t $HOME/xmls/
 ```
 
-# setup dsc-datatool
+# Setup dsc-datatool
+
+Create a script that processes XMLs with dsc-datatool and then imports them into InfluxDB.
 ```
 cat - | tee $HOME/run-dsc-datatool.sh <<EOF
-#!/bin/sh -xe
+#!/bin/sh -e
 find \$HOME/xmls -type f | while read file; do
   dsc-datatool \\
     --server "<<YOUR_SERVER_HERE>>" \\
@@ -122,46 +129,48 @@ EOF
 chmod +x run-dsc-datatool.sh
 ```
 
-# run dsc-datatool
+Run it once to verify, note the `break` in the while loop.
 ```
-./run-dsc-datatool.sh
-```
-
-# edit out break and -x
-```
-./run-dsc-datatool.sh
+sh -xe ./run-dsc-datatool.sh
 ```
 
-# cron it
+Once it looks like everything is working correctly then edit out `break` and cron it.
 ```
 * * * * * $HOME/run-dsc-datatool.sh >$HOME/run-dsc-datatool.log 2>&1
 ```
-# wait for log, cat log
 
-# create dashboard
-# add empty panel
-# change title: QTYPE
-# change from to "default qtype"
-# group by: add "tag(qtype)", change to "fill(0)"
-# set alias: $tag_qtype
-# change time scope
-# refresh data to show it's continuously loading
-# change unit (type) packets/sec
-# but it's not /sec, so lets use ops/min
-# save
+Optional, wait a verify that it runs correctly by cat'ing the log file.
 
-# next response time dataset + graph
+# Create first graph
+
+- create dashboard
+- add empty panel
+- change title: QTYPE
+- change from to "default qtype"
+- group by: add "tag(qtype)", change to "fill(0)"
+- set alias: $tag_qtype
+- change time scope
+- refresh data to show it's continuously loading
+- change unit (type) packets/sec
+  but it's not /sec, so lets use ops/min
+- save
+
+# Setup response time dataset and create a graph for it
+
+Configure dsc to store response time statistics and restart it.
 ```
 echo "dataset response_time dns All:null ResponseTime:response_time;" | sudo tee -a /etc/dsc/dsc.conf
 sudo pkill dsc
 sudo dsc /etc/dsc/dsc.conf
 ```
-# wait 3-4 mins until populated in db; cat influx.txt
+
+Now wait a few mins until the new data is in the XMLs and populated into the database.
 ```
 watch grep -R response_time /var/lib/dsc/
 watch cat influx.txt
 ```
 
+Optional, look at the response time statistics stored in the InfluxDB database.
 ```
 $ influx
 > use dsc
@@ -170,10 +179,10 @@ $ influx
 ^D
 ```
 
-# add new panel
-# change title: Response Time Buckets
-# from response_time
-# group by: add tag responsetime, change fill to 0
-# change alias: $tag_responsetime
-# tooltip mode = all
-# line interpolation = smooth
+- add new panel
+- change title: Response Time Buckets
+- from response_time
+- group by: add tag responsetime, change fill to 0
+- change alias: $tag_responsetime
+- tooltip mode = all
+- line interpolation = smooth
