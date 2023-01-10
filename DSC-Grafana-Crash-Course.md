@@ -3,7 +3,7 @@ These instructions are for Debian 11.
 # Install dsc
 ```
 wget -O - https://pkg.dns-oarc.net/dns-oarc.distribution.key.gpg | sudo apt-key add -
-echo "deb http://pkg.dns-oarc.net/debian buster main" | sudo tee /etc/apt/sources.list.d/dns-oarc.list
+echo "deb http://pkg.dns-oarc.net/debian `lsb_release -c -s` main" | sudo tee /etc/apt/sources.list.d/dns-oarc.list
 sudo apt-get update
 sudo apt-get install -y dsc
 ```
@@ -46,22 +46,20 @@ watch ls -l /var/lib/dsc
 
 # Install influxdb, grafana and dsc-datatool
 ```
-sudo apt-get install -y apt-transport-https
-wget -O - https://repos.influxdata.com/influxdb.key | sudo apt-key add -
-echo "deb https://repos.influxdata.com/debian buster stable" | sudo tee /etc/apt/sources.list.d/influxdb.list
-wget -q -O - https://packages.grafana.com/gpg.key | sudo apt-key add -
-echo "deb https://packages.grafana.com/oss/deb stable main" | sudo tee /etc/apt/sources.list.d/grafana.list
+sudo apt install -y wget gnupg apt-transport-https
+wget -q https://repos.influxdata.com/influxdb.key
+echo '23a1c8836f0afc5ed24e0486339d7cc8f6790b83886c4c96995b88a061c5bb5d influxdb.key' | sha256sum -c && cat influxdb.key | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/influxdb.gpg > /dev/null
+echo 'deb [signed-by=/etc/apt/trusted.gpg.d/influxdb.gpg] https://repos.influxdata.com/debian stable main' | sudo tee /etc/apt/sources.list.d/influxdata.list
+sudo wget -q -O /usr/share/keyrings/grafana.key https://packages.grafana.com/gpg.key
+echo "deb [signed-by=/usr/share/keyrings/grafana.key] https://packages.grafana.com/oss/deb stable main" | sudo tee -a /etc/apt/sources.list.d/grafana.list
 sudo apt-get update
-sudo apt-get install -y influxdb grafana dsc-datatool curl
+sudo apt install influxdb2 grafana dsc-datatool
 ```
 
-NOTE: curl is needed for InfluxDB's internal start up check, which it apparently [does not depend on yet](https://github.com/influxdata/influxdb/issues/22225) :/
-
-# Setup influxdb
+# Start influxdb
 ```
 sudo systemctl daemon-reload
 sudo systemctl start influxdb
-influx -execute "create database dsc"
 ```
 
 # Setup grafana
@@ -71,22 +69,26 @@ sudo systemctl start grafana-server
 sudo ufw allow from any to any port 3000
 ```
 
-Before settings the admin password you need to wait a while for Grafana to start, otherwise the command will fail.
+You can now open a browser to `http://<<YOUR_IP_HERE>>:3000/` (change `<<YOUR_IP_HERE>>`), log into Grafana using admin/admin and change the password.
 
-**NOTE:** Change `<<YOUR_GRAFANA_ADMIN_PASSWORD_HERE>>`.
-
+# Setup influxdb
 ```
-sudo grafana-cli admin reset-admin-password <<YOUR_GRAFANA_ADMIN_PASSWORD_HERE>>
+influx setup -u dsc -p some-random-password -o dsc -b dsc -f
+influx v1 dbrp create --db dsc --rp autogen --bucket-id `influx bucket list -n dsc --hide-headers|cut -f 1`
+influx auth create --org dsc --read-bucket `influx bucket list -n dsc --hide-headers|cut -f 1`
 ```
 
-You can now open a browser to `http://<<YOUR_IP_HERE>>:3000/` (change `<<YOUR_IP_HERE>>`) and log into Grafana.
+Save the token from the last command, needed to setup the datasource below.
 
 # Add datasource
 
 - In Grafana, go to Configuration -> Data sources and Add data source
 - Select InfluxDB
 - In HTTP, for URL use: `http://localhost:8086`
-- In InfluxDB Details, for Database use: `dsc` and for Min time interval use: `>60s`
+- In Custom HTTP Headers, add the following and change `<<token>>` to the token from the last `influx` command above:
+  - Header: `Authorization`
+  - Value: `Token <<token>>`
+- In InfluxDB Details, for Database use: `dsc`, for HTTP Method select `POST` and for Min time interval use: `1m`
 - Press Save & test
 
 # Prepare for dsc-datatool
