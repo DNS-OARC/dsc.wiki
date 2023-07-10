@@ -3,7 +3,7 @@ These instructions are for Debian 11.
 # Install dsc
 ```
 wget -O - https://pkg.dns-oarc.net/dns-oarc.distribution.key.gpg | sudo apt-key add -
-echo "deb http://pkg.dns-oarc.net/debian `lsb_release -c -s` main" | sudo tee /etc/apt/sources.list.d/dns-oarc.list
+echo "deb http://pkg.dns-oarc.net/stable/`lsb_release -c -s` `lsb_release -c -s` main" | sudo tee /etc/apt/sources.list.d/dns-oarc.list
 sudo apt-get update
 sudo apt-get install -y dsc
 ```
